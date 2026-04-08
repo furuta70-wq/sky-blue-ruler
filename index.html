@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>空の青さを知る定規</title>
+<style>
+:root {
+  --panel: rgba(255,255,255,0.88);
+  --line: rgba(13, 61, 99, 0.14);
+  --text: #103552;
+  --accent: #0c4a7e;
+  --shadow: 0 8px 28px rgba(0,0,0,0.16);
+  --safe-top: max(env(safe-area-inset-top), 10px);
+  --safe-bottom: max(env(safe-area-inset-bottom), 10px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #111;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+  color: #fff;
+}
+body {
+  position: relative;
+  touch-action: auto;
+  user-select: none;
+}
+#app {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+}
+#mediaLayer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #5d87a9 0%, #b7d2e6 100%);
+}
+#camera,
+#photo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100vw;
+  height: 100vh;
+  transform: translate(-50%, -50%);
+  object-fit: cover;
+  pointer-events: none;
+}
+#photo { display: none; }
+#placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 28px;
+  color: rgba(255,255,255,0.92);
+  font-size: 18px;
+  line-height: 1.7;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.25);
+}
+.glass {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text);
+}
+#topBar {
+  position: absolute;
+  top: var(--safe-top);
+  left: 10px;
+  right: 10px;
+  z-index: 30;
+  display: grid;
+  gap: 8px;
+}
+#titleBar {
+  border-radius: 18px;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+#titleWrap h1 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.2;
+  color: var(--accent);
+}
+#titleWrap p {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: rgba(16,53,82,0.82);
+}
+#readout {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+#valueText {
+  font-size: 32px;
+  line-height: 1;
+  font-weight: 800;
+  color: var(--accent);
+}
+#valueSuffix {
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(16,53,82,0.82);
+}
+#controls {
+  border-radius: 18px;
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+button, .fileButton {
+  appearance: none;
+  border: 0;
+  border-radius: 14px;
+  min-height: 46px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  background: #0c4a7e;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+button.secondary, .fileButton.secondary {
+  background: #6f879a;
+}
+button.ghost {
+  background: rgba(12,74,126,0.08);
+  color: var(--accent);
+  border: 1px solid rgba(12,74,126,0.16);
+}
+input[type="file"] { display: none; }
+#status {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-top) + 168px);
+  transform: translateX(-50%);
+  z-index: 28;
+  max-width: min(calc(100vw - 24px), 420px);
+  border-radius: 14px;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(16,53,82,0.9);
+  display: none;
+}
+#pointer {
+  position: absolute;
+  left: 50%;
+  bottom: calc(min(84vw, 84vh) * 0.50 + 10px);
+  transform: translateX(-50%);
+  z-index: 24;
+  width: 0;
+  height: 0;
+  border-left: 11px solid transparent;
+  border-right: 11px solid transparent;
+  border-top: 18px solid rgba(255,255,255,0.97);
+  filter: drop-shadow(0 3px 8px rgba(0,0,0,0.28));
+  pointer-events: none;
+}
+#wheelWrap {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) - 4px);
+  width: min(84vw, 84vh);
+  height: min(84vw, 84vh);
+  transform: translate(-50%, 53%);
+  z-index: 22;
+  touch-action: auto;
+}
+#wheel {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: 50% 50%;
+  filter: drop-shadow(0 -10px 24px rgba(0,0,0,0.24));
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+#grabArea {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+#bottomHint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 8px);
+  transform: translateX(-50%);
+  z-index: 29;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+@media (min-width: 700px) {
+  #topBar {
+    left: 50%;
+    right: auto;
+    width: 420px;
+    transform: translateX(-50%);
+  }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="mediaLayer">
+    <video id="camera" playsinline autoplay muted></video>
+    <img id="photo" alt="空の画像" />
+    <div id="placeholder"></div>
+  </div>
+
+  <div id="topBar">
+    <div id="titleBar" class="glass">
+      <div id="titleWrap">
+        <h1>空の青さを知る定規</h1>
+        <p>スマホ・タブレット専用。</p>
+      </div>
+      <div id="readout">
+        <div id="valueText">3</div>
+        <div id="valueSuffix">シアン</div>
+      </div>
+    </div>
+
+    <div id="controls" class="glass">
+      <button id="startCameraBtn" type="button">カメラ開始</button>
+      <label class="fileButton secondary" for="fileInput">画像を選ぶ</label>
+      <input id="fileInput" type="file" accept="image/*" />
+    </div>
+  </div>
+
+  <div id="status" class="glass">カメラ開始でリアルタイム表示。使えないときは画像を選ぶを使ってください。</div>
+
+  <div id="pointer"></div>
+
+  <div id="wheelWrap" aria-label="シアン定規">
+    <img id="wheel" src="https://lh3.googleusercontent.com/d/1w-v_CWZdb4XXHx_0mj00UU2yufp9zHFE=s0" alt="シアンの円形定規" draggable="false" />
+    <div id="grabArea"></div>
+  </div>
+
+  <div id="bottomHint" class="glass">半円をなぞると回転します</div>
+</div>
+
+<script>
+(() => {
+  const SEGMENTS = 40;
+  const STEP = 360 / SEGMENTS;
+  const TOP_VALUE_AT_ZERO = 3;
+
+  const camera = document.getElementById('camera');
+  const photo = document.getElementById('photo');
+  const placeholder = document.getElementById('placeholder');
+  const statusEl = document.getElementById('status');
+  const wheelWrap = document.getElementById('wheelWrap');
+  const wheel = document.getElementById('wheel');
+  const grabArea = document.getElementById('grabArea');
+  const valueText = document.getElementById('valueText');
+  const startCameraBtn = document.getElementById('startCameraBtn');
+  const fileInput = document.getElementById('fileInput');
+
+  let rotation = 0;
+  let velocity = 0;
+  let dragging = false;
+  let lastAngle = 0;
+  let lastTime = 0;
+  let rafId = null;
+  let stream = null;
+  let currentMode = 'none';
+  let imageUrl = null;
+  let startingCamera = false;
+
+  function setStatus(text) {
+    const hasText = !!(text && String(text).trim());
+    statusEl.textContent = hasText ? text : '';
+    statusEl.style.display = hasText ? 'block' : 'none';
+  }
+
+  function normalizeDeg(delta) {
+    while (delta > 180) delta -= 360;
+    while (delta < -180) delta += 360;
+    return delta;
+  }
+
+  function wrapValue(n) {
+    return ((n - 1 + SEGMENTS * 1000) % SEGMENTS) + 1;
+  }
+
+  function getWheelCenter() {
+    const rect = wheelWrap.getBoundingClientRect();
+    return {
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2
+    };
+  }
+
+  function pointAngle(clientX, clientY) {
+    const c = getWheelCenter();
+    return Math.atan2(clientY - c.y, clientX - c.x) * 180 / Math.PI;
+  }
+
+  function currentReadValue() {
+    const steps = Math.floor(rotation / STEP);
+    return wrapValue(TOP_VALUE_AT_ZERO - steps);
+  }
+
+  function renderWheel() {
+    wheel.style.transform = `rotate(${rotation}deg)`;
+    valueText.textContent = currentReadValue();
+  }
+
+  function stopInertia() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function startInertia() {
+    stopInertia();
+    const frame = () => {
+      rotation += velocity * 16;
+      velocity *= 0.95;
+      renderWheel();
+      if (Math.abs(velocity) > 0.002) {
+        rafId = requestAnimationFrame(frame);
+      } else {
+        velocity = 0;
+        rafId = null;
+      }
+    };
+    if (Math.abs(velocity) > 0.002) {
+      rafId = requestAnimationFrame(frame);
+    }
+  }
+
+  function onPointerDown(e) {
+    dragging = true;
+    stopInertia();
+    lastAngle = pointAngle(e.clientX, e.clientY);
+    lastTime = performance.now();
+    grabArea.setPointerCapture(e.pointerId);
+  }
+
+  function onPointerMove(e) {
+    if (!dragging) return;
+    const now = performance.now();
+    const angle = pointAngle(e.clientX, e.clientY);
+    const delta = normalizeDeg(angle - lastAngle);
+    rotation += delta;
+    const dt = Math.max(8, now - lastTime);
+    velocity = delta / dt;
+    lastAngle = angle;
+    lastTime = now;
+    renderWheel();
+  }
+
+  function onPointerUp(e) {
+    if (!dragging) return;
+    dragging = false;
+    try { grabArea.releasePointerCapture(e.pointerId); } catch (_) {}
+    startInertia();
+  }
+
+  async function stopCamera() {
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      stream = null;
+    }
+    camera.srcObject = null;
+  }
+
+  function showCameraMode() {
+    photo.style.display = 'none';
+    camera.style.display = 'block';
+    placeholder.style.display = 'none';
+    currentMode = 'camera';
+  }
+
+  function showPhotoMode() {
+    camera.style.display = 'none';
+    photo.style.display = 'block';
+    placeholder.style.display = 'none';
+    currentMode = 'photo';
+  }
+
+  async function startCamera() {
+    if (startingCamera) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus('このブラウザではカメラに対応していません。');
+      return;
+    }
+
+    startingCamera = true;
+    startCameraBtn.disabled = true;
+    setStatus('カメラを起動しています。');
+
+    try {
+      await stopCamera();
+      let constraints = {
+        audio: false,
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        }
+      };
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (firstErr) {
+        constraints = { audio: false, video: { facingMode: 'environment' } };
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(constraints);
+        } catch (secondErr) {
+          constraints = { audio: false, video: true };
+          stream = await navigator.mediaDevices.getUserMedia(constraints);
+        }
+      }
+      camera.setAttribute('playsinline', '');
+      camera.muted = true;
+      camera.srcObject = stream;
+      showCameraMode();
+      try {
+        await camera.play();
+      } catch (_) {}
+      setStatus('');
+    } catch (err) {
+      console.error(err);
+      const isHttps = location.protocol === 'https:' || location.hostname === 'localhost';
+      if (!isHttps) {
+        setStatus('カメラは HTTPS のページで開く必要があります。');
+      } else if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+        setStatus('カメラの使用を許可してください。');
+      } else if (err && err.name === 'NotFoundError') {
+        setStatus('この端末で使えるカメラが見つかりません。');
+      } else {
+        setStatus('カメラを開始できませんでした。');
+      }
+    } finally {
+      startingCamera = false;
+      startCameraBtn.disabled = false;
+    }
+  }
+
+
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    await stopCamera();
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = URL.createObjectURL(file);
+    photo.onload = () => {
+      showPhotoMode();
+      setStatus('画像表示モードです。定規を回して見比べてください。');
+    };
+    photo.src = imageUrl;
+  });
+
+  const startCameraFromButton = (e) => {
+    if (e) e.preventDefault();
+    startCamera();
+  };
+
+  startCameraBtn.addEventListener('click', startCameraFromButton);
+  startCameraBtn.addEventListener('pointerup', startCameraFromButton);
+
+  grabArea.addEventListener('pointerdown', onPointerDown);
+  grabArea.addEventListener('pointermove', onPointerMove);
+  grabArea.addEventListener('pointerup', onPointerUp);
+  grabArea.addEventListener('pointercancel', onPointerUp);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && currentMode === 'camera') {
+      stopCamera();
+      setStatus('いったんカメラを停止しました。戻ったらカメラ開始を押してください。');
+      currentMode = 'none';
+      placeholder.style.display = 'grid';
+      camera.style.display = 'none';
+    }
+  });
+
+  window.addEventListener('pagehide', stopCamera);
+
+  renderWheel();
+})();
+</script>
+</body>
+</html>
